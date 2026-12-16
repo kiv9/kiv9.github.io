@@ -693,7 +693,16 @@ function isPlaying() { return !!cur && (cur.kind === 'midi' ? midi.playing : !me
 
 /* 公開ページ：使わなくなった方の読み込みを止める（前の動画が裏で読み込み続けて、次の曲の回線を奪うため） */
 function drop(m) { if (D.src && m._id) { m._id = null; m.removeAttribute('src'); m.load(); } }
+/* 公開ページ：曲を押したら、鳴り始めるまで一覧の絵の読み込みを後回しにする（細い回線で取り合いになるため） */
+let held = [], heldTo = 0;
+function freePics() { clearTimeout(heldTo); held.splice(0).forEach(([i, u]) => { i.src = u; }); }
+function holdPics() {
+  if (!D.src) return;
+  $$('#index img,.jacket img,.tabv img').forEach(i => { const u = i.getAttribute('src'); if (u && !i.complete) { held.push([i, u]); i.removeAttribute('src'); } });
+  clearTimeout(heldTo); if (held.length) heldTo = setTimeout(freePics, 15000);
+}
 function playTrack(t, at = 0, o = {}) {
+  holdPics();
   const my = ++token, want = o.play !== false;
   if (cur && cur !== t && !o.back) { hist.push(cur.id); if (hist.length > 100) hist.shift(); }
   au.pause(); vid.pause(); midiStop();
@@ -845,6 +854,7 @@ function render() {
 }
 function tick() {
   if (!cur) return;
+  if (held.length && !loading && position() > .5) freePics();
   const d = duration(), p = peek !== null ? peek : position(), r = d ? clamp(p / d, 0, 1) : 0;
   cur.el.querySelector('.bar i').style.width = (r * 100) + '%';
   mini.style.setProperty('--p', r); full.style.setProperty('--p', r);
